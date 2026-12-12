@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headbop</title>
+<meta name="claude:search" content="An animated vector character in big yellow headphones nodding their head to a beat. Sliders set the tempo in BPM and how hard the head bops, from a gentle nod to a full headbang, with presets, tap tempo and an optional drum beat. Flat cartoon style on a coral stage between two speakers, like a music visualizer or dancing mascot.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ff6a4d,#2a0f14);--ink:light-dark(#2a1420,#fff1e0);
+--spot:light-dark(#ff8c6e,#45161d);--floor:light-dark(#e24e30,#1b080b);
+--panel:light-dark(#2a1420,#140609);--pink:#fff1e0;--acc:#ffd23f;--dim:light-dark(#c9b3a8,#a8908a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 0}
+h1{font:600 clamp(32px,5vw,48px)/1.05 Fredoka,system-ui,sans-serif;margin:0}
+header p{margin:6px 0 0;max-width:60ch}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:center;padding:12px max(4vw,16px) 28px;max-width:1300px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{width:100%;height:auto;max-height:74vh;display:block}
+.panel{background:var(--panel);color:var(--pink);border-radius:22px;padding:clamp(18px,3vw,28px);display:grid;gap:20px}
+.read{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.big{font:600 52px/1 Fredoka,system-ui,sans-serif}
+.big small{font-size:20px;margin-left:6px;color:var(--dim)}
+.dots{display:flex;gap:8px}
+.dots i{width:16px;height:16px;border-radius:50%;background:#4a2a35;transition:background .06s}
+.dots i.on{background:var(--acc)}
+.dots i.on:first-child{background:#ff6a4d}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid #5a3442;background:transparent;color:var(--pink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a1420}
+#play{background:var(--acc);border-color:var(--acc);color:#2a1420;min-width:108px}
+button:focus-visible,input:focus-visible{outline:3px solid #7fe3d8;outline-offset:3px}
+label{display:flex;justify-content:space-between;font-weight:600}
+label output{font:600 18px Fredoka,system-ui,sans-serif;color:var(--acc)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:2px}
+input[type=range]{--v:50%;-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:4px 0 0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--acc) var(--v),#4a2a35 var(--v))}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--acc) var(--v),#4a2a35 var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-9px;border-radius:50%;background:#fff1e0;border:5px solid var(--acc)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff1e0;border:5px solid var(--acc)}
+.pre button{padding:0 14px}
+.hint{font-size:13px;color:var(--dim);margin:0}
+@media(prefers-reduced-motion:reduce){.dots i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Headbop</h1>
+<p>Set the tempo and how hard they nod. Turn on the sound for a drum beat.</p>
+</header>
+<main>
+<svg id="stage" viewBox="0 0 600 560" role="img" aria-label="A cartoon kid in yellow headphones and a teal hoodie bopping their head between two speakers">
+<defs>
+<clipPath id="fc"><circle cx="300" cy="278" r="78"/></clipPath>
+<clipPath id="tc"><path d="M196 520C196 440 212 392 300 386C388 392 404 440 404 520Z"/></clipPath>
+</defs>
+<rect width="600" height="560" fill="var(--bg)"/>
+<circle cx="300" cy="300" r="230" fill="var(--spot)"/>
+<g fill="none" stroke="#fff1e0" stroke-width="4"><circle id="r0" cx="300" cy="270" r="100" opacity="0"/><circle id="r1" cx="300" cy="270" r="100" opacity="0"/></g>
+<rect y="505" width="600" height="55" fill="var(--floor)"/>
+<!-- speakers -->
+<g id="spk"></g>
+<ellipse id="sh" cx="300" cy="512" rx="120" ry="12" fill="#000" opacity=".22"/>
+<g id="notes" fill="#fff1e0" stroke="#fff1e0"></g>
+<!-- figure -->
+<g id="fig">
+ <g id="aL"><path d="M218 404C192 420 182 458 190 498" fill="none" stroke="#14857d" stroke-width="34" stroke-linecap="round"/><circle cx="191" cy="502" r="16" fill="#9a6240"/></g>
+ <g id="aR"><path d="M382 404C408 420 418 458 410 498" fill="none" stroke="#118077" stroke-width="34" stroke-linecap="round"/><circle cx="409" cy="502" r="16" fill="#7e4c30"/></g>
+ <rect x="284" y="340" width="32" height="56" rx="10" fill="#7e4c30"/>
+ <path d="M196 520C196 440 212 392 300 386C388 392 404 440 404 520Z" fill="#1aa39a"/>
+ <g clip-path="url(#tc)" fill="#128077"><path d="M340 388C392 400 410 450 404 520L352 520C362 460 356 415 340 388Z"/><path d="M240 478Q300 462 360 478L366 520L234 520Z"/></g>
+ <path d="M240 478Q300 470 360 478" fill="none" stroke="#3cc4b9" stroke-width="3"/>
+ <path d="M238 392Q300 420 362 392Q340 374 300 374Q260 374 238 392Z" fill="#0f6e67"/>
+ <g stroke="#fff1e0" stroke-width="4" stroke-linecap="round"><path d="M284 402L280 446"/><path d="M316 402L320 446"/></g>
+ <g fill="#fff1e0"><circle cx="280" cy="448" r="5"/><circle cx="320" cy="448" r="5"/></g>
+ <g id="head">
+  <g id="hair" fill="#24161a">
+   <circle cx="300" cy="188" r="62"/><circle cx="242" cy="204" r="46"/><circle cx="358" cy="204" r="46"/>
+   <circle cx="222" cy="246" r="34"/><circle cx="378" cy="246" r="34"/><circle cx="268" cy="168" r="40"/><circle cx="332" cy="168" r="40"/>
+   <circle cx="282" cy="150" r="20" fill="#3a262c"/><circle cx="245" cy="180" r="16" fill="#3a262c"/>
+  </g>
+  <circle cx="300" cy="278" r="78" fill="#7e4c30"/>
+  <circle cx="286" cy="264" r="78" fill="#9a6240" clip-path="url(#fc)"/>
+  <path d="M226 254C236 200 364 200 374 254C352 232 330 238 300 228C270 238 248 232 226 254Z" fill="#24161a"/>
+  <g id="feat">
+   <g fill="#d9785a" opacity=".55"><ellipse cx="252" cy="306" rx="15" ry="9"/><ellipse cx="348" cy="306" rx="15" ry="9"/></g>
+   <g id="brow" fill="none" stroke="#24161a" stroke-width="5" stroke-linecap="round"><path d="M258 260Q270 254 282 260"/><path d="M318 260Q330 254 342 260"/></g>
+   <g id="eo"><g fill="#1a0f12"><ellipse cx="270" cy="285" rx="8" ry="11"/><ellipse cx="330" cy="285" rx="8" ry="11"/></g><g fill="#fff"><circle cx="267" cy="280" r="3"/><circle cx="327" cy="280" r="3"/></g></g>
+   <g id="ec" fill="none" stroke="#1a0f12" stroke-width="5" stroke-linecap="round" display="none"><path d="M258 284Q270 294 282 284"/><path d="M318 284Q330 294 342 284"/></g>
+   <path id="ms" d="M282 316Q300 334 318 316" fill="none" stroke="#1a0f12" stroke-width="5" stroke-linecap="round"/>
+   <g id="mo" display="none"><path d="M280 312Q300 350 320 312Z" fill="#3a1418"/><path d="M290 332Q300 326 310 332Q306 340 300 341Q294 340 290 332Z" fill="#e5736a"/></g>
+  </g>
+  <path d="M220 268C214 150 386 150 380 268" fill="none" stroke="#2a1420" stroke-width="16" stroke-linecap="round"/>
+  <path d="M222 262C218 160 382 160 378 262" fill="none" stroke="#ffd23f" stroke-width="7" stroke-linecap="round"/>
+  <rect x="200" y="244" width="34" height="64" rx="16" fill="#2a1420"/><rect x="196" y="250" width="26" height="52" rx="13" fill="#ffd23f"/><rect x="196" y="270" width="26" height="32" rx="13" fill="#e8b81f"/>
+  <rect x="366" y="244" width="34" height="64" rx="16" fill="#2a1420"/><rect x="378" y="250" width="26" height="52" rx="13" fill="#ffd23f"/><rect x="378" y="270" width="26" height="32" rx="13" fill="#e8b81f"/>
+ </g>
+</g>
+</svg>
+
+<section class="panel" aria-label="Controls">
+ <div class="read">
+  <div class="big" aria-live="off"><span id="bpmBig">112</span><small>BPM</small></div>
+  <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+ </div>
+ <div class="row">
+  <button id="play" type="button">Pause</button>
+  <button id="snd" type="button" aria-pressed="false">Sound off</button>
+  <button id="tap" type="button">Tap tempo</button>
+ </div>
+ <div>
+  <label for="bpm">Speed <output id="bpmV" for="bpm">112 BPM</output></label>
+  <input id="bpm" type="range" min="60" max="180" step="1" value="112">
+  <div class="ends"><span>60 slow</span><span>180 fast</span></div>
+ </div>
+ <div>
+  <label for="int">Intensity <output id="intV" for="int">60%</output></label>
+  <input id="int" type="range" min="0" max="100" step="1" value="60">
+  <div class="ends"><span>Gentle nod</span><span>Full headbang</span></div>
+ </div>
+ <div class="row pre" id="pre"></div>
+ <p class="hint" id="hint">Space plays or pauses. Tap tempo four times in time with any song to match it.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={bpm:112,int:60};
+try{const s=JSON.parse(localStorage.getItem('headbop')||'{}');if(s.bpm)S.bpm=s.bpm;if(s.int!=null)S.int=s.int}catch(e){}
+const PRE=[['Chill',76,25],['Groove',98,50],['Hype',128,75],['Thrash',165,100]];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let playing=!reduce,beatPos=0,last=performance.now(),lastBeat=-1,taps=[];
+let ac=null,master=null,noise=null,sound=false,nextStep=0;
+
+// speakers
+const spk=(x,flip)=>`<g><rect x="${x}" y="300" width="112" height="205" rx="12" fill="#2a1420"/><rect x="${x+(flip?84:8)}" y="306" width="20" height="193" rx="6" fill="#3a2230"/>`+
+ [[345,20,'t'],[432,40,'w']].map(([cy,r,k])=>`<g class="cone" data-c="${x+56} ${cy}"><circle cx="${x+56}" cy="${cy}" r="${r+6}" fill="#140a10"/><circle cx="${x+56}" cy="${cy}" r="${r}" fill="#4a2a35"/><circle cx="${x+56}" cy="${cy}" r="${r*.45}" fill="#1a0f12"/><circle cx="${x+50}" cy="${cy-6}" r="${r*.14}" fill="#6a4452"/></g>`).join('')+'</g>';
+$('spk').innerHTML=spk(28,false)+spk(460,true);
+const cones=[...document.querySelectorAll('.cone')].map(el=>({el,c:el.dataset.c.split(' ').map(Number)}));
+
+// note pool
+const notesG=$('notes');
+notesG.innerHTML=Array.from({length:8},()=>`<g opacity="0"><ellipse cx="-6" cy="0" rx="8" ry="6" transform="rotate(-20 -6 0)" stroke="none"/><path d="M1 -1V-32Q10 -26 15 -18" fill="none" stroke-width="4" stroke-linecap="round"/></g>`).join('');
+const notes=[...notesG.children].map(el=>({el,t0:-1e9,x:0,y:0})),NOTE_LIFE=1.8;let ni=0;
+
+$('pre').innerHTML=PRE.map(([n,b,i])=>`<button type="button" data-b="${b}" data-i="${i}" aria-pressed="false">${n}</button>`).join('');
+
+const save=()=>{try{localStorage.setItem('headbop',JSON.stringify(S))}catch(e){}};
+function ui(){
+ $('bpm').value=S.bpm;$('int').value=S.int;
+ $('bpm').style.setProperty('--v',(S.bpm-60)/120*100+'%');$('int').style.setProperty('--v',S.int+'%');
+ $('bpmV').textContent=S.bpm+' BPM';$('bpmBig').textContent=S.bpm;$('intV').textContent=S.int+'%';
+ for(const b of $('pre').children)b.setAttribute('aria-pressed',+b.dataset.b===S.bpm&&+b.dataset.i===S.int);
+}
+const resync=()=>{nextStep=Math.ceil(beatPos*2)};
+
+// audio
+function initAudio(){
+ ac=new(window.AudioContext||window.webkitAudioContext)();
+ master=ac.createGain();master.gain.value=.6;master.connect(ac.destination);
+ noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+}
+function kick(t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(g);g.connect(master);o.start(t);o.stop(t+.4)}
+function nz(t,v,type,f,dur){const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;fl.type=type;fl.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(fl);fl.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.02)}
+function step(s,t){const I=S.int/100;if(s%2===0){kick(t,.6+.4*I);const b=(s/2)%4;if(b===1||b===3)nz(t,.25+.35*I,'bandpass',1500,.18)}else nz(t,.12+.18*I,'highpass',7000,.05)}
+
+// motion
+const eio=x=>-(Math.cos(Math.PI*x)-1)/2;
+const bop=p=>p<.7?1-1.12*eio(p/.7):-.12+1.12*((p-.7)/.3)**2; // 1 = head down on the beat
+const fr=x=>x-Math.floor(x);
+const set=(el,t)=>el.setAttribute('transform',t);
+const E={fig:$('fig'),head:$('head'),hair:$('hair'),feat:$('feat'),brow:$('brow'),aL:$('aL'),aR:$('aR'),eo:$('eo'),ec:$('ec'),ms:$('ms'),mo:$('mo'),sh:$('sh'),r0:$('r0'),r1:$('r1')};
+const dots=[...$('dots').children];
+
+function onBeat(bi){
+ dots.forEach((d,i)=>d.classList.toggle('on',i===((bi%4)+4)%4));
+ if(!playing||S.int<15||reduce)return;
+ if(S.int<60&&bi%2)return;
+ const n=notes[ni++%notes.length],side=bi%2?1:-1;
+ n.t0=performance.now();n.x=300+side*(130+Math.random()*40);n.y=230+Math.random()*30;
+}
+function draw(now){
+ const I=S.int/100,b=beatPos,p=fr(b);
+ const d=bop(p),dl=bop(fr(b-.08));
+ const tilt=Math.sin(b*Math.PI)*(1.5+7*I),tiltL=Math.sin((b-.1)*Math.PI)*(1.5+7*I);
+ const sway=Math.sin(b*Math.PI)*(2+10*I);
+ set(E.fig,`translate(${sway} ${d*(1+6*I)}) rotate(${-tilt*.25} 300 500) translate(0 500) scale(1 ${1-d*.025*I}) translate(0 -500)`);
+ set(E.head,`translate(${sway*.4} ${d*(3+12*I)}) rotate(${tilt} 300 355) translate(0 355) scale(1 ${1-d*.05*I}) translate(0 -355)`);
+ set(E.hair,`translate(0 ${(dl-d)*(3+14*I)}) rotate(${(tiltL-tilt)*1.2} 300 280)`);
+ set(E.feat,`translate(0 ${d*(1.5+6*I)})`);
+ set(E.brow,`translate(0 ${-Math.max(0,-d)*20*I - (d>.55?0:2)})`);
+ const a=d*(2+12*I);
+ set(E.aL,`rotate(${a+sway*.3} 218 404)`);set(E.aR,`rotate(${-a+sway*.3} 382 404)`);
+ const shut=playing&&d>.55;
+ E.eo.setAttribute('display',shut?'none':'inline');E.ec.setAttribute('display',shut?'inline':'none');
+ const open=playing&&I>.55&&d>.45;
+ E.mo.setAttribute('display',open?'inline':'none');E.ms.setAttribute('display',open?'none':'inline');
+ E.sh.setAttribute('rx',120-d*8);
+ const pulse=playing?Math.exp(-p*7):0,k=1+pulse*.12*(.3+I);
+ for(const c of cones)set(c.el,`translate(${c.c[0]} ${c.c[1]}) scale(${k}) translate(${-c.c[0]} ${-c.c[1]})`);
+ [E.r0,E.r1].forEach((r,j)=>{const a=p+j;r.setAttribute('r',95+a*(70+140*I));r.setAttribute('opacity',playing?Math.max(0,1-a/2)*.5*(.15+I):0)});
+ for(const n of notes){const age=(now-n.t0)/1000;if(age>NOTE_LIFE){n.el.setAttribute('opacity',0);continue}
+  set(n.el,`translate(${n.x+Math.sin(age*4)*8} ${n.y-age*75}) scale(${.8+age*.2})`);n.el.setAttribute('opacity',1-age/NOTE_LIFE)}
+}
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(playing)beatPos+=dt*S.bpm/60;
+ const bi=Math.floor(beatPos);if(bi!==lastBeat){lastBeat=bi;onBeat(bi)}
+ if(sound&&playing&&ac){const sp=beatPos*2,rate=2*S.bpm/60;
+  while(nextStep<sp+.12*rate){step(nextStep,Math.max(ac.currentTime,ac.currentTime+(nextStep-sp)/rate));nextStep++}}
+ draw(now);requestAnimationFrame(frame);
+}
+
+function setPlay(v){playing=v;$('play').textContent=v?'Pause':'Play';resync()}
+$('play').addEventListener('click',()=>setPlay(!playing));
+$('snd').addEventListener('click',()=>{
+ try{if(!ac)initAudio();ac.resume();sound=!sound;resync();
+  $('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Sound on':'Sound off';
+ }catch(e){$('snd').textContent='No sound here';$('snd').disabled=true}
+});
+$('tap').addEventListener('click',()=>{
+ const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];
+ taps.push(t);if(taps.length>5)taps.shift();
+ if(taps.length>=2){const avg=(taps[taps.length-1]-taps[0])/(taps.length-1);S.bpm=Math.max(60,Math.min(180,Math.round(60000/avg)));ui();save()}
+ beatPos=Math.round(beatPos);resync();if(!playing)setPlay(true);
+});
+$('bpm').addEventListener('input',e=>{S.bpm=+e.target.value;ui();save()});
+$('int').addEventListener('input',e=>{S.int=+e.target.value;ui();save()});
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.bpm=+b.dataset.b;S.int=+b.dataset.i;ui();save();if(!playing)setPlay(true)});
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||e.target.tagName==='BUTTON')return;e.preventDefault();setPlay(!playing)});
+
+function start(d){
+ if(d&&d.bpm){S.bpm=d.bpm;S.int=d.int}
+ if(reduce){$('play').textContent='Play';$('hint').textContent='Paused because your device asks for reduced motion. Press Play to start. Space plays or pauses.'}
+ ui();requestAnimationFrame(t=>{last=t;frame(t)});
+}
+window.claude?.hot?.snapshot?.(()=>({bpm:S.bpm,int:S.int}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
