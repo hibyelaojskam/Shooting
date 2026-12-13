@@ -196,7 +196,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let playing=!reduce,beatPos=0,last=performance.now(),lastBeat=-1,taps=[];
 let ac=null,master=null,noise=null,sound=false,nextStep=0;
 let loopOn=true;try{loopOn=localStorage.getItem('headbopLoop')!=='0'}catch(e){}
-let track=false,audio=null,an=null,fbuf=null,bassPeak=1e-3,level=0,seeking=false,loadId=0;
+let track=false,an=null,fbuf=null,bassPeak=1e-3,level=0,seeking=false,loadId=0;
 
 // scenery
 $('rays').innerHTML=Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2,w=.09;
@@ -342,35 +342,61 @@ async function findBeat(buf){
  let bpm=6000/bP;while(bpm>180)bpm/=2;while(bpm<60)bpm*=2;
  return{bpm:Math.round(bpm*10)/10,off:bph/100};
 }
+// gapless song player: the decoded song loops inside Web Audio, so there is no restart pause
+const song={buf:null,src:null,on:false,startAt:0,at:0,dur:0};
+function ctxNow(){ // audio clock, interpolated between audio callbacks so motion stays smooth
+ const ts=ac.getOutputTimestamp?.();
+ if(ts&&ts.performanceTime>0)return ts.contextTime+(performance.now()-ts.performanceTime)/1000;
+ return ac.currentTime;
+}
+function songT(){ // seconds played since the start, counting every loop
+ return song.on?Math.max(0,ctxNow()-song.startAt):song.at;
+}
+function songPos(){const t=songT();return song.dur?(loopOn||song.on?t%song.dur:Math.min(t,song.dur)):0}
+function songStart(){
+ if(!song.buf||song.on)return;
+ if(song.at>=song.dur)song.at=0;
+ const src=ac.createBufferSource();src.buffer=song.buf;src.loop=loopOn;src.connect(an);
+ src.onended=()=>{if(song.src===src){song.on=false;song.src=null;song.at=0;playing=false;$('play').textContent='Play'}};
+ src.start(0,song.at%song.dur);song.src=src;song.startAt=ac.currentTime-song.at%song.dur;song.on=true;
+ playing=true;$('play').textContent='Pause';
+}
+function songStop(){
+ if(!song.on)return;
+ song.at=songPos();const src=song.src;song.src=null;song.on=false;try{src.stop()}catch(e){}
+ playing=false;$('play').textContent='Play';
+}
+function songSeek(t){const was=song.on;songStop();song.at=t;if(was)songStart()}
 async function load(file){
  if(!file)return;
  const id=++loadId;
  initAudio();
- if(!audio){audio=new Audio();audio.preload='auto';audio.loop=loopOn;
-  const ms=ac.createMediaElementSource(audio);an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;fbuf=new Uint8Array(an.frequencyBinCount);
-  ms.connect(an);an.connect(ac.destination);
-  audio.addEventListener('play',()=>{playing=true;$('play').textContent='Pause'});
-  audio.addEventListener('pause',()=>{playing=false;$('play').textContent='Play'});
-  audio.addEventListener('loadedmetadata',()=>{$('seek').max=audio.duration;$('tdur').textContent=fmtT(audio.duration)});
- }
- if(audio.src)URL.revokeObjectURL(audio.src);
- audio.src=URL.createObjectURL(file);
- track=true;S.off=0;sound=false;drumUI();
- $('tbar').hidden=false;$('rm').hidden=false;$('loop').hidden=false;$('loop').setAttribute('aria-pressed',loopOn);$('loop').textContent=loopOn?'Loop on':'Loop off';$('imp').textContent='Change song';
- $('trk').textContent='';const nm=document.createElement('b');nm.textContent=file.name;$('trk').append(nm,document.createElement('br'),'Finding the beat…');
+ if(!an){an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;fbuf=new Uint8Array(an.frequencyBinCount);an.connect(ac.destination)}
+ songStop();song.buf=null;
  ac.resume().catch(()=>{});
- audio.play().catch(()=>{playing=false;$('play').textContent='Play'});
+ $('trk').textContent='';const nm=document.createElement('b');nm.textContent=file.name;$('trk').append(nm,document.createElement('br'),'Loading…');
+ $('rm').hidden=false;$('imp').textContent='Change song';
+ let buf;
+ try{buf=await ac.decodeAudioData(await file.arrayBuffer())}
+ catch(e){if(id===loadId){$('trk').lastChild.textContent='This file can’t be played here. Try an MP3 or WAV.'}return}
+ if(id!==loadId)return;
+ song.buf=buf;song.dur=buf.duration;song.at=0;
+ track=true;S.off=0;sound=false;drumUI();
+ $('seek').max=buf.duration;$('tdur').textContent=fmtT(buf.duration);
+ $('tbar').hidden=false;$('loop').hidden=false;$('loop').setAttribute('aria-pressed',loopOn);$('loop').textContent=loopOn?'Loop on':'Loop off';
+ $('trk').lastChild.textContent='Finding the beat…';
+ try{await ac.resume()}catch(e){}
+ if(ac.state==='running')songStart();else{playing=false;$('play').textContent='Play'}
  try{
-  const buf=await ac.decodeAudioData(await file.arrayBuffer());
   const r=await findBeat(buf);if(id!==loadId)return;
   S.bpm=r.bpm;S.off=r.off;ui();
   $('trk').lastChild.textContent=`Beat found: ${fmtB(r.bpm)} BPM. Tap tempo on the beat if it drifts.`;
  }catch(e){if(id!==loadId)return;
-  $('trk').lastChild.textContent=audio.error?'This file can’t be played here. Try an MP3 or WAV.':'Couldn’t find the beat, so it uses the speed slider. Tap tempo on the beat to lock in.';
+  $('trk').lastChild.textContent='Couldn’t find the beat, so it uses the speed slider. Tap tempo on the beat to lock in.';
  }
 }
 function unload(){
- loadId++;if(audio){audio.pause();URL.revokeObjectURL(audio.src);audio.removeAttribute('src');audio.load()}
+ loadId++;songStop();song.buf=null;song.dur=0;
  track=false;level=0;$('tbar').hidden=true;$('rm').hidden=true;$('loop').hidden=true;$('imp').textContent='Import song';
  $('trk').textContent='None yet. Import an MP3, WAV or other audio file, or drop one anywhere on the page, and the beat is found for you.';
  setPlay(true);ui();
@@ -436,18 +462,19 @@ function draw(now,dt){
 }
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;
- if(track&&audio)beatPos=(audio.currentTime-S.off)*S.bpm/60;
+ if(track&&song.buf){const t=songT(),bpl=Math.ceil(song.dur*S.bpm/60),n=loopOn&&song.dur?Math.floor(t/song.dur):0;
+  beatPos=n*bpl+(songPos()-S.off)*S.bpm/60}
  else if(playing)beatPos+=dt*S.bpm/60;
  const bi=Math.floor(beatPos);if(bi!==lastBeat){lastBeat=bi;onBeat(bi)}
  if(sound&&playing&&ac){const sp=beatPos*2,rate=2*S.bpm/60;
   if(nextStep<sp-1||nextStep>sp+4)resync();
   while(nextStep<sp+.12*rate){step(nextStep,Math.max(ac.currentTime,ac.currentTime+(nextStep-sp)/rate));nextStep++}}
- if(track&&audio&&!seeking&&audio.duration){$('seek').value=audio.currentTime;$('seek').style.setProperty('--v',audio.currentTime/audio.duration*100+'%');$('tcur').textContent=fmtT(audio.currentTime)}
+ if(track&&song.dur&&!seeking){const t=songPos();$('seek').value=t;$('seek').style.setProperty('--v',t/song.dur*100+'%');$('tcur').textContent=fmtT(t)}
  draw(now,dt);requestAnimationFrame(frame);
 }
 
 function setPlay(v){
- if(track&&audio){if(v){ac.resume().catch(()=>{});audio.play().catch(()=>{})}else audio.pause();return}
+ if(track&&song.buf){if(v){ac.resume().then(songStart,()=>{})}else songStop();return}
  playing=v;$('play').textContent=v?'Pause':'Play';resync();
 }
 function drumUI(){$('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Drums on':'Drums off'}
@@ -460,15 +487,15 @@ $('tap').addEventListener('click',()=>{
  const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];
  taps.push(t);if(taps.length>5)taps.shift();
  if(taps.length>=2){const avg=(taps[taps.length-1]-taps[0])/(taps.length-1);S.bpm=Math.max(60,Math.min(180,Math.round(600000/avg)/10));if(!track)S.bpm=Math.round(S.bpm);ui();save()}
- if(track&&audio)S.off=audio.currentTime;else beatPos=Math.round(beatPos);
+ if(track&&song.buf)S.off=songPos();else beatPos=Math.round(beatPos);
  resync();if(!playing)setPlay(true);
 });
 $('imp').addEventListener('click',()=>$('file').click());
 $('file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
 $('rm').addEventListener('click',unload);
-$('loop').addEventListener('click',()=>{loopOn=!loopOn;if(audio)audio.loop=loopOn;$('loop').setAttribute('aria-pressed',loopOn);$('loop').textContent=loopOn?'Loop on':'Loop off';try{localStorage.setItem('headbopLoop',loopOn?'1':'0')}catch(e){}});
-$('seek').addEventListener('input',e=>{seeking=true;if(audio){audio.currentTime=+e.target.value;$('tcur').textContent=fmtT(audio.currentTime)}});
-$('seek').addEventListener('change',()=>{seeking=false});
+$('loop').addEventListener('click',()=>{loopOn=!loopOn;if(song.src)song.src.loop=loopOn;$('loop').setAttribute('aria-pressed',loopOn);$('loop').textContent=loopOn?'Loop on':'Loop off';try{localStorage.setItem('headbopLoop',loopOn?'1':'0')}catch(e){}});
+$('seek').addEventListener('input',e=>{seeking=true;$('tcur').textContent=fmtT(+e.target.value)});
+$('seek').addEventListener('change',e=>{seeking=false;if(song.buf)songSeek(+e.target.value)});
 let dragN=0;
 addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dragN++;$('drop').hidden=false}});
 addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('drop').hidden=true}});
